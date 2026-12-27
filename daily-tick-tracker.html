@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Tick</title>
+<meta name="claude:search" content="A task tracker and monthly planner. You add tasks that repeat daily, on a set number of days, or once, tick them off each day, and view a progress dashboard with streaks and missed tasks. A simple habit tracker and study planner.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#1e2a4a;--mute:#5b6478;--line:#c9d1e0;--tick:#137a4f;--red:#b4232c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121826;--card:#1b2336;--ink:#e8edf8;--mute:#a3adc4;--line:#36415c;--tick:#4cc38a;--red:#ff8087;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121826;--card:#1b2336;--ink:#e8edf8;--mute:#a3adc4;--line:#36415c;--tick:#4cc38a;--red:#ff8087;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:20px 16px 96px}
+h1{font-size:2rem;font-weight:800;line-height:1.1}h2{font-size:1.1rem;margin:24px 0 8px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+button{cursor:pointer;font-weight:600}:focus-visible{outline:3px solid var(--tick);outline-offset:2px}
+.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.item{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.box{width:44px;height:44px;flex:none;font-size:26px;padding:0;border-color:var(--ink);color:var(--tick)}
+.done .grow{text-decoration:line-through;color:var(--mute)}
+small{color:var(--mute);display:block}
+form{display:grid;gap:8px;margin-top:16px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:170px;border:0}nav [aria-current]{background:var(--ink);color:var(--bg)}
+.big{font-size:3.4rem;font-weight:800;line-height:1}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--tick)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.grid button{padding:0;min-width:0}.full{background:var(--tick);color:var(--bg);border-color:var(--tick)}.part{border-color:var(--tick);border-width:3px}
+#warn{color:var(--red)}
+</style></head><body>
+<main><div id="warn" role="alert"></div><div id="view"></div></main>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const date=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d||1)};
+const today=()=>key(new Date());
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S={tasks:[],done:{}},canSave=true,day=today(),tab='today',confirmId=null,type='daily';
+try{const v=localStorage.getItem('dailytick');if(v)S=JSON.parse(v)}catch(e){canSave=false}
+function save(){try{if(!canSave)throw 0;localStorage.setItem('dailytick',JSON.stringify(S))}catch(e){$('#warn').textContent='This browser isn’t saving your tasks. They’ll be lost when you close the page.'}}
+const on=k=>S.tasks.filter(t=>t.dates.includes(k));
+const isDone=(t,k)=>!!S.done[t.id+'|'+k];
+const monthDays=m=>{const d=date(m);return Array.from({length:new Date(d.getFullYear(),d.getMonth()+1,0).getDate()},(_,i)=>m+'-'+pad(i+1))};
+const nice=(k,o)=>date(k).toLocaleDateString('en-GB',o||{weekday:'short',day:'numeric',month:'short'});
+
+// Spread n days evenly, choosing the least busy day in each slice
+function plan(month,n){
+  const L=monthDays(month).filter(k=>k>=today());n=Math.min(n,L.length);
+  return Array.from({length:n},(_,i)=>{const part=L.slice(Math.floor(i*L.length/n),Math.floor((i+1)*L.length/n));
+    return part.reduce((a,b)=>on(b).length<on(a).length?b:a)});
+}
+function add(name,cat,type,month,n,when){
+  const dates=type==='once'?[when]:plan(month,type==='daily'?31:n);
+  S.tasks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,cat:cat||'General',type,dates});
+}
+const templates={Study:[['Maths','daily'],['Revision','days',12],['Mock test','days',4]],Fitness:[['Walk','daily'],['Gym','days',12]],Work:[['Plan the day','daily'],['Clear email','days',20]],Home:[['Clean room','days',4],['Call family','days',4]]};
+
+function item(t,k,extra){const d=isDone(t,k);return `<div class="item ${d?'done':''}"><button class="box" data-a="tick" data-id="${t.id}" data-k="${k}" aria-pressed="${d}" aria-label="Tick ${esc(t.name)}">${d?'✓':''}</button><div class="grow">${esc(t.name)}<small>${esc(t.cat)}${extra||''}</small></div></div>`}
+function stats(keys){let all=0,done=0;keys.forEach(k=>on(k).forEach(t=>{all++;if(isDone(t,k))done++}));return{all,done,pc:all?Math.round(done*100/all):0}}
+function streak(){
+  const first=S.tasks.flatMap(t=>t.dates).sort()[0];if(!first)return 0;
+  let n=0;for(let d=new Date();key(d)>=first;d.setDate(d.getDate()-1)){const k=key(d),s=stats([k]);if(!s.all)continue;if(s.done===s.all)n++;else if(k!==today())break}return n;
+}
+
+const views={
+today(){const list=on(day),s=stats([day]);
+  return `<div class="row"><button data-a="step" data-n="-1" aria-label="Previous day">‹</button><h1 class="grow" style="text-align:center">${day===today()?'Today':nice(day)}</h1><button data-a="step" data-n="1" aria-label="Next day">›</button></div>
+  <p style="text-align:center">${nice(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>
+  ${day!==today()?'<p style="text-align:center"><button data-a="now">Go to today</button></p>':''}
+  <h2>${s.done} of ${s.all} done</h2><div class="bar"><i style="width:${s.pc}%"></i></div>
+  ${list.map(t=>item(t,day)).join('')||'<p>Nothing planned for this day.</p><p><button class="main" data-a="tab" data-t="add">Add a task</button></p>'}`},
+add(){const m=today().slice(0,7),d=date(m);d.setMonth(d.getMonth()+1);const next=key(d).slice(0,7);
+  const opt=k=>`<option value="${k}">${nice(k+'-01',{month:'long',year:'numeric'})}</option>`;
+  return `<h1>Add tasks</h1><form id="f"><input name="name" required placeholder="Task name, e.g. Surveying" aria-label="Task name"><input name="cat" placeholder="Category, e.g. Study (optional)" aria-label="Category">
+  <select name="type" aria-label="How often"><option value="daily">Every day</option><option value="days">A set number of days</option><option value="once">One time only</option></select>
+  <label id="lm">Month<br><select name="month">${opt(m)}${opt(next)}</select></label>
+  <label id="ln" hidden>How many days<br><input name="n" type="number" min="1" max="31" value="5"></label>
+  <label id="lw" hidden>Date<br><input name="when" type="date" value="${today()}" min="${today()}"></label>
+  <button class="main">Add task</button><p id="msg" role="status"></p></form>
+  <h2>Or start from a template</h2><div class="row">${Object.keys(templates).map(x=>`<button data-a="tpl" data-t="${x}">${x}</button>`).join('')}</div>
+  <small>Templates use the month chosen above.</small>
+  <h2>Your tasks</h2>${S.tasks.map(t=>`<div class="item"><div class="grow">${esc(t.name)}<small>${esc(t.cat)}, ${t.dates.length} day${t.dates.length===1?'':'s'}${t.dates.length?' from '+nice(t.dates[0]):''}</small></div><button data-a="del" data-id="${t.id}">${confirmId===t.id?'Tap again to delete':'Delete'}</button></div>`).join('')||'<p>No tasks yet.</p>'}`},
+dash(){const m=day.slice(0,7),days=monthDays(m),s=stats(days),cats={};
+  days.forEach(k=>on(k).forEach(t=>{const c=cats[t.cat]||=[0,0];c[1]++;if(isDone(t,k))c[0]++}));
+  const missed=days.filter(k=>k<today()).flatMap(k=>on(k).filter(t=>!isDone(t,k)).map(t=>[t,k]));
+  return `<h1>${nice(m+'-01',{month:'long',year:'numeric'})}</h1><p class="big">${s.pc}%</p><p>${s.done} of ${s.all} ticks this month. Current streak: ${streak()} day(s).</p>
+  <h2>Day by day</h2><div class="grid">${'Mon Tue Wed Thu Fri Sat Sun'.split(' ').map(x=>`<small>${x}</small>`).join('')}${'<span></span>'.repeat((date(m).getDay()+6)%7)}${days.map(k=>{const x=stats([k]);return `<button class="${x.all&&x.done===x.all?'full':x.done?'part':''}" data-a="open" data-k="${k}" aria-label="${nice(k)}, ${x.done} of ${x.all} done">${+k.slice(8)}</button>`}).join('')}</div>
+  <small>Filled means all done. A thick green edge means partly done.</small>
+  <h2>By category</h2>${Object.entries(cats).map(([c,[a,b]])=>`<div>${esc(c)}: ${a} of ${b}</div><div class="bar"><i style="width:${a*100/b}%"></i></div>`).join('')||'<p>Add a task to see progress.</p>'}
+  <h2>Missed</h2>${missed.map(([t,k])=>item(t,k,', '+nice(k))+(t.type!=='daily'?`<button data-a="move" data-id="${t.id}" data-k="${k}">Move to next free day</button>`:'')).join('')||'<p>Nothing missed.</p>'}`}
+};
+function render(){
+  $('#view').innerHTML=views[tab]();
+  $('#nav').innerHTML=[['add','Add tasks'],['today','Today'],['dash','Dashboard']].map(([t,l])=>`<button data-a="tab" data-t="${t}" ${tab===t?'aria-current="page"':''}>${l}</button>`).join('');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const{a,id,k,t,n}=b.dataset;
+  if(a==='tab'){tab=t;if(t==='today')day=today()}
+  if(a==='now')day=today();
+  if(a==='step'){const d=date(day);d.setDate(d.getDate()+ +n);day=key(d)}
+  if(a==='open'){day=k;tab='today'}
+  if(a==='tick'){const x=id+'|'+k;S.done[x]?delete S.done[x]:S.done[x]=1;save()}
+  if(a==='move'){const task=S.tasks.find(x=>x.id===id),d=new Date();
+    while(task.dates.includes(key(d)))d.setDate(d.getDate()+1);
+    task.dates=task.dates.filter(x=>x!==k).concat(key(d)).sort();save()}
+  if(a==='del'){if(confirmId===id){S.tasks=S.tasks.filter(x=>x.id!==id);confirmId=null;save()}else confirmId=id}
+  if(a==='tpl'){const m=$('[name=month]').value;templates[t].forEach(([name,type,days])=>{if(!S.tasks.some(x=>x.name===name&&x.dates.some(d=>d.startsWith(m))))add(name,t,type,m,days)});save()}
+  render();
+});
+document.addEventListener('change',e=>{if(e.target.name!=='type')return;const v=e.target.value;$('#ln').hidden=v!=='days';$('#lm').hidden=v==='once';$('#lw').hidden=v!=='once'});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),name=f.name.trim();
+  if(!name||(f.type==='once'&&!f.when)){$('#msg').textContent='Enter a task name and date.';return}
+  add(name,f.cat.trim(),f.type,f.month,Math.max(1,+f.n||1),f.when);save();render();$('#msg').textContent='Added '+name+'.';
+});
+render();
+</script></body></html>
