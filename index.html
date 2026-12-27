@@ -2,6 +2,11 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mission Tracker</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e2a4a">
+<meta name="apple-mobile-web-app-title" content="Mission">
 <meta name="claude:search" content="A task tracker and monthly planner. You add tasks that repeat daily, on a set number of days, or once, tick them off each day, and view a progress dashboard with streaks and missed tasks. A simple habit tracker and study planner.">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <style>
@@ -29,7 +34,7 @@ nav button{flex:1;max-width:170px;border:0}nav [aria-current]{background:var(--i
 .grid button{padding:0;min-width:0}.full{background:var(--tick);color:var(--bg);border-color:var(--tick)}.part{border-color:var(--tick);border-width:3px}
 #warn{color:var(--red)}
 </style></head><body>
-<main><div id="warn" role="alert"></div><div id="view"></div></main>
+<main><div id="warn" role="alert"></div><p style="font-weight:800;margin-bottom:16px">Mission Tracker</p><div id="view"></div></main>
 <nav id="nav"></nav>
 <script>
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
